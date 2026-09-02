@@ -20,7 +20,7 @@
 ## Site contract
 
 - 复制`config/site.template.yaml`为`config/site.yaml`；template已填同一A2可证的raw topics、mapping、quaternion extraction、PD、age/skew与PiPER interface/timeouts。
-- 仍须填写hardware joint/rate limits、deadline miss decision、initial range、hold/stop/recovery与physical E-stop；static arm goal`[0.6,0,0]`只用于first bring-up。
+- 仍须填写hardware joint/rate limits、deadline miss decision、initial range、hold/stop/recovery与physical E-stop；static arm goal`[0.7,0,0]`只用于first bring-up。
 - 保持`safety.output_enabled: false`直到所有site字段有evidence。Live还要求component approval receipt、`STAGE2_ALLOW_LIVE=1`和显式`--live`；Gate script不修改flag或调用PiPER resume。
 
 ## Deployment host verification

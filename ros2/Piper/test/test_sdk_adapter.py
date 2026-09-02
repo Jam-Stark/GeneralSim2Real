@@ -14,6 +14,7 @@ def healthy_feedback() -> PiperFeedback:
         status_hz=100.0,
         arm_status=0,
         ctrl_mode=1,
+        motor_enabled=(True,) * 6,
         speed_sample_count=(1,) * 6,
     )
 
@@ -65,3 +66,48 @@ def test_disable_repeats_until_all_motors_report_disabled(monkeypatch) -> None:
 
     assert adapter.disable(0.1)
     assert calls == ["disable", "disable", "disable"]
+
+
+def test_prepare_joint_control_reenables_motors_after_mode_switch(
+    monkeypatch,
+) -> None:
+    clock = {"now": 0.0}
+    state = {"enabled": False, "timestamp": 0.0, "enable_calls": 0}
+
+    def monotonic() -> float:
+        clock["now"] += 0.25
+        return clock["now"]
+
+    def get_status():
+        state["timestamp"] += 0.005
+        return SimpleNamespace(
+            time_stamp=state["timestamp"],
+            Hz=200.0,
+            arm_status=SimpleNamespace(arm_status=0, ctrl_mode=1),
+        )
+
+    def enable_piper() -> bool:
+        state["enable_calls"] += 1
+        state["enabled"] = True
+        return True
+
+    fake_piper = SimpleNamespace(
+        MotionCtrl_2=lambda *_args: None,
+        GetArmStatus=get_status,
+        GetArmEnableStatus=lambda: [state["enabled"]] * 6,
+        EnablePiper=enable_piper,
+    )
+    adapter = PiperSdkAdapter("can0", control_period_s=0.02)
+    adapter._piper = fake_piper
+    monkeypatch.setattr("piper_bridge.sdk_adapter.time.monotonic", monotonic)
+    monkeypatch.setattr("piper_bridge.sdk_adapter.time.sleep", lambda _seconds: None)
+    monkeypatch.setattr(
+        adapter,
+        "read_feedback",
+        lambda require_speed_samples=False: healthy_feedback(),
+    )
+
+    feedback = adapter.prepare_joint_control(3.0)
+
+    assert state["enable_calls"] == 1
+    assert all(feedback.motor_enabled)

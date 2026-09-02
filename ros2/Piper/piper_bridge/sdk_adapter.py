@@ -132,8 +132,18 @@ class PiperSdkAdapter:
             status_hz=float(status_msg.Hz),
             arm_status=int(arm_status.arm_status),
             ctrl_mode=int(arm_status.ctrl_mode),
+            motor_enabled=self._read_motor_enabled(),
             speed_sample_count=counts,
         )
+
+    def _read_motor_enabled(self) -> tuple[bool, ...]:
+        piper = self._require_connected()
+        enabled = tuple(bool(value) for value in piper.GetArmEnableStatus())
+        if len(enabled) != 6:
+            raise PiperSdkError(
+                f"expected six PiPER motor enable states, received {len(enabled)}"
+            )
+        return enabled
 
     def read_joint_limits(
         self, timeout_s: float = 2.0
@@ -191,13 +201,21 @@ class PiperSdkAdapter:
             last_timestamp = timestamp
             arm_status = int(status_msg.arm_status.arm_status)
             ctrl_mode = int(status_msg.arm_status.ctrl_mode)
-            if arm_status == 0 and ctrl_mode == 0x01:
+            motor_enabled = self._read_motor_enabled()
+            if arm_status == 0 and ctrl_mode == 0x01 and all(motor_enabled):
                 if stable_since is None:
                     stable_since = time.monotonic()
                 if time.monotonic() - stable_since >= 0.5:
-                    return self.read_feedback(require_speed_samples=False)
+                    feedback = self.read_feedback(require_speed_samples=False)
+                    if all(feedback.motor_enabled):
+                        return feedback
+                    stable_since = None
             else:
                 stable_since = None
+                if arm_status == 0 and ctrl_mode == 0x01:
+                    piper.EnablePiper()
+                    time.sleep(0.01)
+                    continue
                 if arm_status not in (0, 0x05):
                     raise PiperSdkError(
                         "PiPER mode switch failed: "
@@ -209,7 +227,9 @@ class PiperSdkAdapter:
         raise PiperSdkError(
             "PiPER CAN/MIT-high-follow mode did not stabilize: "
             f"arm_status={last_feedback.arm_status}, "
-            f"ctrl_mode={last_feedback.ctrl_mode}"
+            f"ctrl_mode={last_feedback.ctrl_mode}, "
+            "motor_enabled="
+            f"{','.join('1' if value else '0' for value in last_feedback.motor_enabled)}"
         )
 
     def disable(self, timeout_s: float) -> bool:

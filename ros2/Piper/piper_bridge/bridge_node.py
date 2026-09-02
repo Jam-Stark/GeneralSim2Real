@@ -209,6 +209,13 @@ class PiperBridgeNode(Node):
                 self._trip(self._fault_reason)
             return
 
+        if self._motion_enabled and not all(feedback.motor_enabled):
+            enabled = ",".join(
+                "1" if value else "0" for value in feedback.motor_enabled
+            )
+            self._trip(f"motor_enable_lost: enabled={enabled}")
+            return
+
         if not self._motion_enabled:
             if self._fault_reason.startswith(
                 (
@@ -461,6 +468,13 @@ class PiperBridgeNode(Node):
             "command_age_s": self._format_age(command_age),
             "arm_status": str(feedback.arm_status if feedback else -1),
             "ctrl_mode": str(feedback.ctrl_mode if feedback else -1),
+            "motor_enabled": (
+                ",".join(
+                    "1" if value else "0" for value in feedback.motor_enabled
+                )
+                if feedback
+                else ""
+            ),
             "joint_hz": f"{feedback.joint_hz:.3f}" if feedback else "0.000",
             "status_hz": f"{feedback.status_hz:.3f}" if feedback else "0.000",
             "speed_sample_count": (

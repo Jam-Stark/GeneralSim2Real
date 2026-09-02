@@ -105,7 +105,7 @@ Stage2DirectNode::Stage2DirectNode(const rclcpp::NodeOptions &options)
   max_remote_yaw_ = this->declare_parameter<double>("max_remote_yaw", 0.6);
   remote_deadzone_ = this->declare_parameter<double>("remote_deadzone", 0.08);
   arm_goal_radius_m_ =
-      this->declare_parameter<double>("arm_goal_radius_m", 0.6);
+      this->declare_parameter<double>("arm_goal_radius_m", 0.7);
   arm_goal_pitch_rad_ =
       this->declare_parameter<double>("arm_goal_pitch_rad", 0.0);
   arm_goal_yaw_rad_ =
@@ -114,10 +114,10 @@ Stage2DirectNode::Stage2DirectNode(const rclcpp::NodeOptions &options)
       this->declare_parameter<bool>("arm_goal_trajectory_enabled", false);
   const std::vector<double> arm_goal_trajectory_start =
       this->declare_parameter<std::vector<double>>(
-          "arm_goal_trajectory_start", {0.4, 1.0472, 0.0});
+          "arm_goal_trajectory_start", {0.4, 1.0, 0.0});
   const std::vector<double> arm_goal_trajectory_end =
       this->declare_parameter<std::vector<double>>(
-          "arm_goal_trajectory_end", {0.4, -1.2566, 0.0});
+          "arm_goal_trajectory_end", {0.4, -1.0, 0.0});
   if (arm_goal_trajectory_start.size() != arm_goal_trajectory_start_.size() ||
       arm_goal_trajectory_end.size() != arm_goal_trajectory_end_.size()) {
     throw std::runtime_error(
@@ -570,7 +570,8 @@ PolicyCommand Stage2DirectNode::make_policy_command(
       static_cast<float>(remote.ly * max_remote_vx_),
       static_cast<float>(-remote.lx * max_remote_vy_),
       static_cast<float>(-remote.rx * max_remote_yaw_)};
-  current_arm_goal_ = {0.0, 0.0, 0.0};
+  current_arm_goal_ = {arm_goal_radius_m_, arm_goal_pitch_rad_,
+                       arm_goal_yaw_rad_};
   arm_goal_trajectory_progress_ = 0.0;
   if (arm_goal_position_tracking_active_) {
     current_arm_goal_ = position_arm_goal_;
@@ -680,7 +681,8 @@ void Stage2DirectNode::reset_policy_runtime() {
   arm_goal_trajectory_started_at_ = SteadyClock::time_point{};
   arm_goal_trajectory_progress_ = 0.0;
   position_arm_goal_ = {0.0, 0.0, 0.0};
-  current_arm_goal_ = {0.0, 0.0, 0.0};
+  current_arm_goal_ = {arm_goal_radius_m_, arm_goal_pitch_rad_,
+                       arm_goal_yaw_rad_};
   last_body_pitch_roll_plan_ = {0.0, 0.0};
 }
 
@@ -919,9 +921,10 @@ void Stage2DirectNode::handle_live(
         RCLCPP_INFO(
             this->get_logger(),
             "Stage2 warmup complete: PolicyActive starts next tick with a "
-            "%d-tick smooth dog-output handover; arm task command=zero and "
-            "PiPER holds init until an arm-goal or trajectory command",
-            policy_handover_steps_);
+            "%d-tick smooth dual-output handover; default arm goal="
+            "[%.3f,%.3f,%.3f]",
+            policy_handover_steps_, arm_goal_radius_m_, arm_goal_pitch_rad_,
+            arm_goal_yaw_rad_);
       }
       publish_status("ready", "policy warmup hold", false);
       return;
@@ -950,11 +953,6 @@ void Stage2DirectNode::handle_live(
                 init + (output.arm_target_rad[index] - init) * alpha);
           }
         }
-      }
-      if (component_has_arm() && !arm_goal_position_tracking_active_ &&
-          !arm_goal_trajectory_started_) {
-        runtime_->seed_output_targets(output.dog_target_rad,
-                                      piper_hold_position_);
       }
       publish_active_output(output);
       publish_status("ready", "policy output active", false);
@@ -1217,12 +1215,7 @@ void Stage2DirectNode::publish_active_output(const RuntimeOutput &output) {
     publish_default_a2_hold();
   }
   if (component_has_arm()) {
-    if (arm_goal_position_tracking_active_ ||
-        arm_goal_trajectory_started_) {
-      publish_piper_target(output.arm_target_rad);
-    } else {
-      publish_piper_hold();
-    }
+    publish_piper_target(output.arm_target_rad);
   }
 }
 
@@ -1520,10 +1513,7 @@ void Stage2DirectNode::publish_status(const char *state,
       a2_output = component_has_dog() ? "dog_actor_target"
                                       : "default_position_hold";
       piper_output = component_has_arm()
-                         ? ((arm_goal_position_tracking_active_ ||
-                             arm_goal_trajectory_started_)
-                                ? "arm_actor_target"
-                                : "init_position_hold")
+                         ? "arm_actor_target"
                          : "not_published";
     } else if (phase_ == Phase::kResetInterpolating) {
       a2_output = "reset_position_interpolation";
@@ -1569,7 +1559,7 @@ void Stage2DirectNode::publish_status(const char *state,
           << (arm_goal_trajectory_started_
                   ? "trajectory"
                   : (arm_goal_position_tracking_active_ ? "position"
-                                                        : "idle_zero_hold"))
+                                                        : "default_goal"))
           << ";goal_trajectory="
           << (arm_goal_trajectory_enabled_ ? "enabled" : "disabled")
           << ";goal_trajectory_state="

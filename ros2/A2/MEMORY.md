@@ -8,6 +8,8 @@ Updated: 2026-08-24 21:36 HKT
 
 2026-08-25 00:51 HKT最终Stage2 dual live成功结束后，formal stop先完成A2 zero-LowCmd，随后`restore-a2`实测`no-lowcmd_count=0`、`SelectMode('ai_sport') ret=0`并最终`CheckMode form='0' name='ai' service='ai_sport'`。当前A2已恢复宇树官方mode，不再是released状态。Evidence：`deploy/a2_piper_stage2/.stage2_sessions/20260824_173406/evidence/a2-restore/20260825_005440_131866`。下次Stage2 live仍由runner在启动direct node前执行`motion-check→motion-release`。
 
+2026-09-01最新Stage2成功案例使用`a2-piper-stage2:default-goal-070-20260901`：first-A同步init、second-A默认goal `[0.7,0,0]`、两段L2+B和formal zero-LowCmd stop均PASS，live/stop evidence为`deploy/a2_piper_stage2/.stage2_sessions/20260824_173406/evidence/live-both/20260901_184339_735322`与`evidence/stop/20260901_184633_736187`。A2关机后重新上电，m45只读`motion-check`确认已自动恢复`CheckMode ret=0 form='0' name='ai' service='ai_sport'`，因此没有重复SelectMode。日志：`deploy/a2_piper_stage2/evidence/a2_existing/motion_check_20260901_105145.log`。
+
 同机当前静止趴地姿态已只读采集5秒/5263样本，training order为`[0.3602,-0.3789,0.3382,-0.3506,1.1862,1.1942,1.2177,1.1831,-2.7570,-2.7380,-2.7485,-2.7468] rad`，各轴range不超过`0.0001 rad`。该目标仅用于Stage2 second-stop prone interpolation，不替换main A2默认controlled-down。Evidence：`deploy/a2_piper_stage2/.stage2_sessions/20260824_173406/evidence/pre-enable-stop-lifecycle/20260824_214754`。
 
 ## Entries

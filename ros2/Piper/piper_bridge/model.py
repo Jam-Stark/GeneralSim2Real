@@ -33,6 +33,7 @@ class PiperFeedback:
     status_hz: float
     arm_status: int
     ctrl_mode: int
+    motor_enabled: tuple[bool, ...]
     speed_sample_count: tuple[int, ...]
 
     @property

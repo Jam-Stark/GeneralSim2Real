@@ -106,7 +106,7 @@ commands:
   locomotion_source: a2_wireless_remote_vx_vy_yaw
   locomotion_caps: {vx_m_s: 0.8, vy_m_s: 0.5, yaw_rad_s: 0.6, deadzone: 0.08}
   arm_goal_source: static_first_bringup
-  arm_goal_radius_pitch_yaw: [0.6, 0.0, 0.0]
+  arm_goal_radius_pitch_yaw: [0.7, 0.0, 0.0]
 
 site_limits:
   # 必须从 Gate 8 的逐关节现场 evidence 填入；LMP URDF 不是硬件认证限位。

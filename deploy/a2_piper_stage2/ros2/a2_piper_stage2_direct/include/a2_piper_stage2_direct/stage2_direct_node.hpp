@@ -177,12 +177,12 @@ class Stage2DirectNode : public a2_lowlevel::A2LowLevelInterface {
   double max_remote_vy_ = 0.5;
   double max_remote_yaw_ = 0.6;
   double remote_deadzone_ = 0.08;
-  double arm_goal_radius_m_ = 0.6;
+  double arm_goal_radius_m_ = 0.7;
   double arm_goal_pitch_rad_ = 0.0;
   double arm_goal_yaw_rad_ = 0.0;
   bool arm_goal_trajectory_enabled_ = false;
-  std::array<double, 3> arm_goal_trajectory_start_ = {0.4, 1.0472, 0.0};
-  std::array<double, 3> arm_goal_trajectory_end_ = {0.4, -1.2566, 0.0};
+  std::array<double, 3> arm_goal_trajectory_start_ = {0.4, 1.0, 0.0};
+  std::array<double, 3> arm_goal_trajectory_end_ = {0.4, -1.0, 0.0};
   double arm_goal_trajectory_approach_duration_s_ = 4.0;
   double arm_goal_trajectory_duration_s_ = 6.0;
   double arm_goal_trajectory_return_duration_s_ = 4.0;
@@ -209,7 +209,7 @@ class Stage2DirectNode : public a2_lowlevel::A2LowLevelInterface {
   SteadyClock::time_point arm_goal_trajectory_started_at_{};
   double arm_goal_trajectory_progress_ = 0.0;
   std::array<double, 3> position_arm_goal_ = {0.0, 0.0, 0.0};
-  std::array<double, 3> current_arm_goal_ = {0.0, 0.0, 0.0};
+  std::array<double, 3> current_arm_goal_ = {0.7, 0.0, 0.0};
   std::array<double, 2> last_body_pitch_roll_plan_ = {0.0, 0.0};
   std::array<double, 2> last_base_roll_pitch_ = {0.0, 0.0};
 

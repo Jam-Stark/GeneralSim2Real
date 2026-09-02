@@ -84,7 +84,7 @@ def _mock_shadow(bundle: Path, ticks: int, realtime: bool) -> dict[str, object]:
     runtime = DualPolicyRuntime(contract, TorchScriptActors(contract))
     command = PolicyCommand(
         locomotion_vx_vy_yaw=np.asarray([0.0, 0.0, 0.0], dtype=np.float32),
-        arm_goal_radius_pitch_yaw=np.asarray([0.6, 0.0, 0.0], dtype=np.float32),
+        arm_goal_radius_pitch_yaw=np.asarray([0.7, 0.0, 0.0], dtype=np.float32),
     )
     latencies = np.empty(ticks, dtype=np.float64)
     for index in range(ticks):

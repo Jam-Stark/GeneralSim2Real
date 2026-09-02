@@ -1,6 +1,6 @@
 # PiPER Bridge Memory
 
-Updated: 2026-08-25 HKT
+Updated: 2026-09-01 HKT
 
 本目录记录 A2 用户开发单元 PC2 作为 PiPER 原厂 USB-CAN hardware owner 的 ROS 2 deployment chain。它与 `../A2/` 的底盘链路并行：PC1 继续负责 A2，PC2 独占 PiPER CAN，笔记本通过同一 `192.168.123.0/24` DDS network 访问两者。
 
@@ -9,6 +9,12 @@ Updated: 2026-08-25 HKT
 2026-08-25最终dual live已HARDWARE PASS：first-A自动resume/enable、同步init、second-A PolicyActive与两次显式14秒arm-goal轨迹均成功；evidence为Stage2 `evidence/live-both/20260825_004737_129916`。旧second-L2+B立即quick-stop PiPER，因此PiPER停在manifest reset/init位，没有回first-A启动休息位。新policy-host image `a2-piper-stage2:manual-arm-rest-stop-20260825`已build：默认PolicyActive保持PiPER init，显式arm-goal/trajectory才发布actor target；结束时先回first-A锁存休息位再stop。新结束行为尚待下一次实机验证，PC2 bridge image无需修改。
 
 本轮收尾后PC2 bridge container已停止，Compose仍为`restart: no`；A2已恢复`ai_sport`。下次固定登录链路为m45使用`/home/baoquanc/.ssh/id_ed25519_pc2_stage2`连接`unitree@192.168.123.162`，PC2根目录`/home/unitree/Workspace/baoquanc`。PC2重启后按USB path `1-6:1.0`恢复`can_piper` 1 Mbit/s，再执行`runtime/bridge_ctl.sh start`；bridge启动保持gate closed，不自动enable/resume。
+
+2026-09-01重新接线并注册`can_piper`时确认：接口重建后，仍显示`Up`的旧bridge container可能继续以50 Hz发布断线前的JointState，但diagnostics会正确报告`joint_feedback_timeout`和joint/status 0 Hz；原因是旧SocketCAN socket没有自动绑定新接口实例。重启`a2-piper-pc2-bridge`后恢复fresh 200 Hz反馈、feedback age约0.5 ms、arm_status/ctrl_mode=`0/0`且command gate closed。Stage2 `live-preflight`现要求diagnostics为fresh command-gate-closed安全状态，不能再以JointState频率单独判ready。Evidence为Stage2 `evidence/hardware-readiness/20260901_165802`和`evidence/live-preflight-both/20260901_165924_688675`；本轮没有enable/resume或PiPER joint command。
+
+2026-09-01后续确认正式`/piper/stop`会留下`message=manual_stop`、command gate closed、fresh joint/status 200 Hz；这是下一次first-A显式resume前的正常安全状态，不是feedback fault。Stage2 preflight现接受fresh `connected; command gate closed`或fresh `manual_stop`，仍拒绝`joint_feedback_timeout`。Owner当前回退使用policy-host tag `a2-piper-stage2:handover-stale-fix-20260825`，PC2 bridge image未变。
+
+2026-09-01 18:46 HKT，更换通信线并重新注册`can_piper`后，CAN 1 Mbit/s RX连续且无error/drop/bus-off；bridge `a2-piper-pc2-bridge:motor-enable-stable-20260901`恢复fresh joint/status 200 Hz、feedback age约0.4 ms与gate closed。policy-host新tag `a2-piper-stage2:default-goal-070-20260901`随后由Owner确认完整HARDWARE PASS：first-A resume/enable和同步init、second-A默认goal `[0.7,0,0]`、第一次L2+B reset、第二次L2+B让PiPER回first-A启动休息位后quick-stop均成功。Live/stop evidence为Stage2 `evidence/live-both/20260901_184339_735322`和`evidence/stop/20260901_184633_736187`。这次首次补齐了PiPER第二段回启动休息位的实机验证。随后PC2断电离线；下次上电仍从CAN注册、command-gate-closed bridge和fresh diagnostics开始。
 
 22:18 HKT按krushell fork的`piper_set_mit.py`定向切换到`MotionCtrl_2(1,1,0,0xAD)` + `JointCtrl`。这是MOVE J MIT/high-follow位置控制，不是`MotionCtrl_2(1,4,0,0xAD)` + `JointMitCtrl`逐电机阻抗控制。PC2候选image `a2-piper-pc2-bridge:mit-high-follow-20260824`已运行；diagnostics新增`joint_control_mode=move_j_mit_high_follow`与精确mode tuple，command gate仍关闭，全局`/piper/joint_command`和A2`/lowcmd`均无消息。Evidence：Stage2 session内`evidence/mit-high-follow/20260824_221815`。
 

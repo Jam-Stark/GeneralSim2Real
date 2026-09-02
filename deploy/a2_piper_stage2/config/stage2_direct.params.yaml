@@ -27,17 +27,18 @@
     max_remote_yaw: 0.6
     remote_deadzone: 0.08
 
-    arm_goal_radius_m: 0.6
+    arm_goal_radius_m: 0.7
     arm_goal_pitch_rad: 0.0
     arm_goal_yaw_rad: 0.0
-    # PolicyActive uses a zero arm task command and holds PiPER at init until
-    # an explicit arm-goal topic message or trajectory trigger is received.
+    # PolicyActive uses the in-training default arm goal [0.7, 0.0, 0.0] in
+    # both actor observations and publishes both actor targets after the
+    # synchronized handover. Radius zero is outside [0.4, 0.8] m.
     # One trigger runs init -> start -> end -> init. These are spherical
     # task-space goals [radius_m, elevation_pitch_rad, yaw_rad], not joint
     # angles. PiPER joint targets remain limited by the verified site contract.
     arm_goal_trajectory_enabled: true
-    arm_goal_trajectory_start: [0.4, 1.0472, 0.0]
-    arm_goal_trajectory_end: [0.4, -1.2566, 0.0]
+    arm_goal_trajectory_start: [0.4, 1.0, 0.0]
+    arm_goal_trajectory_end: [0.4, -1.0, 0.0]
     arm_goal_trajectory_approach_duration_s: 4.0
     arm_goal_trajectory_duration_s: 6.0
     arm_goal_trajectory_return_duration_s: 4.0

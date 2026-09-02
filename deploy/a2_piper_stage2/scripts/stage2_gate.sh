@@ -941,6 +941,14 @@ cmd_live_preflight() {
       echo "piper_state_type=$(ros2 topic type /piper/joint_states)"
       ros2 topic echo /lowstate --once --qos-reliability best_effort >/dev/null
       ros2 topic echo /piper/joint_states --once --qos-reliability best_effort >/dev/null
+      if [[ "${STAGE2_GATE_COMPONENT}" == "both" || "${STAGE2_GATE_COMPONENT}" == "piper" ]]; then
+        piper_diagnostics="$(timeout 10 ros2 topic echo --once /piper/diagnostics)"
+        echo "${piper_diagnostics}"
+        grep -Eq "message: (connected; command gate closed|manual_stop)" <<<"${piper_diagnostics}" || {
+          echo "PiPER diagnostics are not a fresh command-gate-closed start state" >&2
+          exit 2
+        }
+      fi
       if ros2 node list | grep -qx /a2_lowlevel_interface; then
         echo "another Stage2 direct node is already running" >&2
         exit 2
@@ -1023,7 +1031,7 @@ cmd_live() {
   echo "WARNING: REAL MOTION PATH component=${component}"
   echo "First A automatically resumes/enables PiPER, then starts synchronized init interpolation. Keep the physical E-stop operator ready."
   echo "Stage2 handover: first A=measured hold/init interpolation; second A with centered sticks=30-frame warmup then policy."
-  echo "PolicyActive keeps PiPER at init with a zero arm task command until an explicit arm-goal or trajectory command."
+  echo "PolicyActive smoothly hands both actors over to default arm goal [0.7,0,0]; arm-goal or trajectory commands override it."
   echo "Normal stop: first L2+B=return to reset hold; A=warmup/resume; second L2+B=A2/PiPER rest interpolation, then PiPER stop."
   set +e
   "${compose[@]}" run --rm --no-deps \

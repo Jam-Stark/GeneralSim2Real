@@ -6,7 +6,7 @@ Stage2 采用与本机 `main` locomotion 成功案例相同的 A2 direct 模式�
 
 当前正式部署机是 `baoquanc@ai-precog-m45`，repo 位于 `/home/baoquanc/Workspace/GeneralSim2Real`。该机的真实 OS/GPU/NIC 与当前执行状态见 [policy_host_m45.md](policy_host_m45.md)；下文 m45 命令统一使用 `enp130s0`。
 
-> m45 当前恢复点（2026-08-25 00:55 HKT）：最终dual-policy实机流程成功完成first-A同步init、second-A PolicyActive、两次显式14秒arm-goal轨迹与两段L2+B。成功live evidence为`evidence/live-both/20260825_004737_129916`，formal stop为`evidence/stop/20260825_005119_130865`。A2已恢复`ai_sport`，PC2 bridge已停止，m45无live container。下一版image为`a2-piper-stage2:manual-arm-rest-stop-20260825`：PolicyActive默认零arm task command并保持PiPER init，arm goal只接受第二终端显式命令；第二次L2+B会先让PiPER回first-A锁存的开机休息位，再quick stop。新语义已build PASS，尚待下一次实机验证。
+> m45 当前恢复点（2026-09-01 18:51 HKT）：正式image `a2-piper-stage2:default-goal-070-20260901`已由Owner确认完整HARDWARE PASS。first-A同步init、second-A以默认goal `[0.7,0,0]`平滑接入dual policy、两段L2+B reset/prone+PiPER启动休息位回程，以及formal dual-path stop均成功。Live/stop evidence分别为`evidence/live-both/20260901_184339_735322`和`evidence/stop/20260901_184633_736187`。A2关机后重新上电已只读确认自动恢复`service='ai_sport'`，没有重复SelectMode；日志为`evidence/a2_existing/motion_check_20260901_105145.log`。
 
 ### 2026-08-24 PiPER MIT/high-follow候选
 
@@ -96,6 +96,8 @@ ssh -i /home/baoquanc/.ssh/id_ed25519_pc2_stage2 \
   /home/unitree/Workspace/baoquanc/runtime/bridge_ctl.sh status
 ```
 
+如果本轮重新创建、rename或注册过`can_piper`，即使原bridge container仍显示`Up`也必须重启bridge；旧SocketCAN socket不会自动绑定新接口实例。随后从m45检查`/piper/diagnostics`：允许fresh `connected; command gate closed`，也允许正式stop后等待first-A显式resume的fresh `manual_stop`；两者都必须保持command gate closed且`joint_hz/status_hz`非零。只看到`/piper/joint_states` 50 Hz不够，因为bridge可能在重发断线前的旧值。`joint_feedback_timeout`必须停止，`live-preflight --component both`已内置该检查。
+
 然后只需在m45主终端启动Stage2。`live`会先`motion-check → motion-release`，所以即使A2重启后`ai_sport`自动恢复，也会在创建LowCmd owner前按main经验正确交接：
 
 ```bash
@@ -108,7 +110,7 @@ STAGE2_ALLOW_LIVE=1 \
   --operator baoquanc
 ```
 
-遥控器只做两次动作：第一次`A`触发一次`resume → enable`并直接开始A2/PiPER同步init插值；确认init完成、摇杆归中后，第二次`A`进入PolicyActive。此时base速度仍来自遥控器；PiPER保持init位，arm task command为`[0,0,0]`，不会自动运行position tracking或轨迹。
+遥控器只做两次动作：第一次`A`触发一次`resume → enable`并直接开始A2/PiPER同步init插值；确认init完成、摇杆归中后，第二次`A`进入PolicyActive。此时base速度仍来自遥控器；A2与PiPER通过50-tick/约1秒handover平滑接入默认arm goal `[0.7,0,0]`对应的dual-policy输出。禁止再用绝对球坐标`[0,0,0]`表达“无命令”。
 
 需要单点position tracking时，在m45第二终端输入球坐标目标`[radius_m,pitch_rad,yaw_rad]`：
 
@@ -817,7 +819,7 @@ piper_output=arm_actor_target
 
 其status已核对`goal_trajectory=enabled`、起点/终点/6秒时长，且`a2_output=not_published`、`piper_output=not_published`。
 
-最终live-both操作为：启动node → 第一次`A`后节点只调用一次PiPER resume/enable并执行约6秒A2/PiPER init interpolation → 确认init完成、摇杆归中 → 第二次`A` → 约0.60秒history warmup → 1秒smooth dog-output handover。进入PolicyActive后base移动仍由遥控器给速度；PiPER保持init位，arm task command默认为`[0,0,0]`，不会自动启动position tracking或轨迹。只有m45第二终端的`arm-goal`或`trajectory`命令才启用arm actor target输出。不再要求单独的diagnostics/resume/enable/UI终端。
+最终live-both操作为：启动node → 第一次`A`后节点只调用一次PiPER resume/enable并执行约6秒A2/PiPER init interpolation → 确认init完成、摇杆归中 → 第二次`A` → 约0.60秒history warmup → 1秒smooth dual-output handover。进入PolicyActive后base移动仍由遥控器给速度；A2与PiPER默认执行arm goal `[0.7,0,0]`。m45第二终端的`arm-goal`或`trajectory`命令会覆盖该默认目标。
 
 ```bash
 STAGE2_ALLOW_LIVE=1 \
@@ -834,11 +836,11 @@ PolicyActive且尚未收到arm命令时status必须显示：
 ```text
 component=both
 a2_output=dog_actor_target
-piper_output=init_position_hold
-arm_tracking=idle_zero_hold
+piper_output=arm_actor_target
+arm_tracking=default_goal
 goal_trajectory=enabled
 goal_trajectory_state=armed
-goal_r=0.000
+goal_r=0.700
 goal_pitch=0.000
 goal_yaw=0.000
 goal_duration_s=14.000
@@ -922,9 +924,9 @@ PC2时钟实测比m45慢约36.5秒；对齐bridge log后，PiPER fault是enable�
 /home/baoquanc/Workspace/GeneralSim2Real/deploy/a2_piper_stage2/.stage2_sessions/20260824_173406/evidence/stop/20260825_005119_130865
 ```
 
-该run同时确认旧实现的一个缺口：第二次L2+B立即quick-stop PiPER，所以只有A2回到趴地位。新image `a2-piper-stage2:manual-arm-rest-stop-20260825`改为第二次L2+B同步将A2送到实测趴地位、PiPER送回本轮first-A锁存的开机休息位，完成后才请求`/piper/stop`。该改动已在m45完成target build，尚待下次实机验证，不能写成hardware PASS。
+该run同时确认旧实现的一个缺口：第二次L2+B立即quick-stop PiPER，所以只有A2回到趴地位。PiPER同步回first-A启动休息位的stop语义保留在当前`a2-piper-stage2:idle-nominal-fix-20260901`中；旧`manual-arm-rest-stop` tag因idle goal回归已退役，不能再用于实机。
 
-重点观察`goal_pitch`从`1.0472`平滑降到`-1.2566`、`goal_progress`从`0`到`1`，以及`plan_body_pitch`和实测`base_pitch`是否随之出现对应响应；`plan_body_roll`与`base_roll`用于确认是否产生伴随roll。这里plan字段顺序来自arm actor的`[body_pitch, body_roll]`，base字段是实测`[roll, pitch]`，已拆成独立标量避免混淆。
+当前轨迹端点为训练范围内的`goal_pitch=+1.0 → -1.0 rad`。重点观察`goal_progress`从`0`到`1`，以及`plan_body_pitch`和实测`base_pitch`是否随之出现对应响应；`plan_body_roll`与`base_roll`用于确认是否产生伴随roll。
 
 Gate 12 只允许支撑/夹具、无任务接触。自由站立和任务接触分别属于 Gate 13/14，需要新的现场计划和批准，不由本脚本自动扩大动作范围。
 
@@ -973,7 +975,7 @@ piper_output=reset_position_hold
 /home/baoquanc/Workspace/GeneralSim2Real/deploy/a2_piper_stage2/.stage2_sessions/20260824_173406/evidence/pre-enable-stop-lifecycle/20260824_220228
 ```
 
-旧候选tag是`a2-piper-stage2:preenable-stop-lifecycle-20260824`。最终实机已验证第一次L2+B reset和A2第二段趴地，但旧代码没有PiPER第二段回程。补齐PiPER回first-A开机休息位的新tag是`a2-piper-stage2:manual-arm-rest-stop-20260825`，已build PASS，第二段PiPER回程仍待下一次hardware验证。
+旧候选tag是`a2-piper-stage2:preenable-stop-lifecycle-20260824`。最终实机已验证第一次L2+B reset和A2第二段趴地，但旧代码没有PiPER第二段回程。PiPER第二段回程已合入当前`a2-piper-stage2:idle-nominal-fix-20260901`，仍待下一次hardware验证；`manual-arm-rest-stop`已退役。
 
 ### Immediate software stop
 

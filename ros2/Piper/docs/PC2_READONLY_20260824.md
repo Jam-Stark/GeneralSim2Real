@@ -2,6 +2,8 @@
 
 本页首先记录从正式 policy host `ai-precog-m45` 经 A2 switch-1 对 `unitree-a2-pc2` 完成的只读采集；后文另记随后获批完成的Docker、CAN与command-gate-closed bridge。没有调用PiPER service或发布joint command；登录凭据不进入本页、repo或evidence。
 
+> 2026-09-01最新复现：Owner更换PiPER通信线后，PC2仍将USB-CAN枚举在`1-6:1.0`；重新注册的`can_piper`为UP/ERROR-ACTIVE、1 Mbit/s，连续RX无error/drop/bus-off。bridge恢复fresh joint/status 200 Hz、feedback age约0.4 ms。随后`a2-piper-stage2:default-goal-070-20260901`完整实机PASS，包含PiPER first-A resume/enable、同步init、默认goal `[0.7,0,0]`以及第二次L2+B回first-A启动休息位后quick-stop。Stage2 evidence为`evidence/live-both/20260901_184339_735322`与`evidence/stop/20260901_184633_736187`。测试后PC2已断电离线。
+
 ## 网络与主机
 
 | 项目 | 实测值 |
@@ -189,3 +191,11 @@ Policy host同时改为1秒actor-output handover及14秒`init→start→end→in
 2026-08-25 00:51 HKT最终dual live成功：first-A resume/enable与同步init、second-A PolicyActive、两次显式14秒arm-goal轨迹均完成；evidence为Stage2 `evidence/live-both/20260825_004737_129916`。第一次L2+B回manifest reset成功；第二次L2+B让A2趴地，但旧代码立即quick-stop PiPER，因此PiPER没有回first-A启动休息位。新policy-host image `a2-piper-stage2:manual-arm-rest-stop-20260825`已build并改为回程完成后再stop，尚待下一次实机验证；PC2 bridge保持`stable-enable-20260825`不变。
 
 本轮formal stop evidence为Stage2 `evidence/stop/20260825_005119_130865`；随后A2恢复`ai_sport`，PC2 `runtime/bridge_ctl.sh stop`已执行，bridge status为空。下次从m45使用专用key连接`unitree@192.168.123.162`，工作目录固定为`/home/unitree/Workspace/baoquanc`。
+
+2026-09-01 16:58 HKT，PiPER重新接线并重新注册`can_piper`后，接口为1 Mbit/s、UP/ERROR-ACTIVE、零CAN错误且原始0x2A1–0x2A8反馈连续。原bridge container虽然仍为`Up`，但其旧SocketCAN socket没有自动绑定重新创建的接口，m45上表现为`/piper/joint_states`继续50 Hz重发旧值，同时权威diagnostics为`joint_feedback_timeout`、joint/status 0 Hz。重启`a2-piper-pc2-bridge`后恢复`connected; command gate closed`、fresh joint/status 200 Hz、feedback age约0.5 ms、arm_status/ctrl_mode=`0/0`；3秒`/piper/joint_command` observer无消息，没有调用enable/resume。Evidence：
+
+```text
+/home/baoquanc/Workspace/GeneralSim2Real/deploy/a2_piper_stage2/.stage2_sessions/20260824_173406/evidence/hardware-readiness/20260901_165802
+```
+
+现场恢复规则：只要`can_piper`被删除、rename或重新注册，就重启command-gate-closed bridge，并以`/piper/diagnostics`新鲜度为准；单看50 Hz JointState不能证明CAN在线。

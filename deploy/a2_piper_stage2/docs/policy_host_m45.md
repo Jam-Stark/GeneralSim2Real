@@ -1,6 +1,6 @@
 # m45 policy host 实机档案
 
-最后更新：2026-08-25 HKT
+最后更新：2026-09-01 HKT
 
 本页只记录已在 `baoquanc@ai-precog-m45` 上实际采集或执行的事实。它是 [operator_runbook_zh_CN.md](operator_runbook_zh_CN.md) 的主机侧 companion，不代表任何 A2/PiPER hardware Gate 已通过。
 
@@ -39,7 +39,7 @@
 | robot NIC/IP | PASS | `enp130s0 / 192.168.123.222/24`，PC1 `.123.161` 与PC2 `.123.162`均可ping |
 | Docker Engine/Compose | PASS | Engine `29.7.2`、Compose `v5.5.0`、overlayfs、非 sudo daemon access 与 hello-world 均通过 |
 | `docker/.env` mock policy 配置 | PASS | 已写入 `enp130s0`、`192.168.123.222/24`、domain `0`、真实 bundle、mock site 与 CPU Torch/LibTorch 2.7 路径 |
-| Stage2 session | LIVE-BOTH APPROVED / FIRST-A RETRY READY | session `20260824_173406`；baseline、dry-run、joint-observe、fault、shadow、isolated live preflight及live-both approval均完成；前两次first-A问题已定位并修复，等待现场重试init |
+| Stage2 session | NEW-IMAGE SAFETY REQUALIFIED / LIVE MOTION NOT RUN | session `20260824_173406`；新tag已重跑dry-run、joint-observe、fault、shadow、fresh-feedback hardware readiness与dual live preflight，全部无输出PASS |
 | Stage2 image / offline Gate | PASS | image `a2-piper-stage2:humble-torch2.7.0-cpu`；target C++ build、parity、benchmark、500 tick mock shadow 全部通过 |
 | Pre-enable init candidate | BUILD PASS / ISOLATED NO-OUTPUT PASS | 独立tag `a2-piper-stage2:preenable-init-20260824`；新版direct binary shadow ready、diagnostics订阅存在，隔离A2/PiPER command均零消息；未覆盖offline PASS image |
 | Two-stage stop candidate | BUILD PASS / ISOLATED NO-OUTPUT PASS | tag `a2-piper-stage2:preenable-stop-lifecycle-20260824`；第一次L2+B回reset hold、A恢复policy、第二次L2+B停止PiPER并让A2趴地；动作尚未实机执行 |
@@ -54,10 +54,13 @@
 | Third live / round-trip handover fix | LIVE SAFELY ENDED / NEW IMAGE NO-OUTPUT PASS | first-A A2 init成功；second-A出现actor接管跳变，PiPER因瞬态`arm_status=5`quick-stop；两段L2+B与formal stop完成。新tag `a2-piper-stage2:dual-roundtrip-handover-20260825`增加1秒output handover及`init→start→end→init` 4/6/4秒轨迹；真实state shadow 36条ready status、两路隔离command零字节，evidence `roundtrip-handover-preflight/20260825_002957_122308` |
 | Stable-enable state-gap fix | BUILD PASS / ISOLATED DELAYED-ENABLE PASS | 第四次first-A因PC2 enable callback暂停state >200 ms而丢失lifecycle，formal stop PASS。tag `a2-piper-stage2:handover-stale-fix-20260825`仅在enable in-flight阶段保持锁存hold；0.70秒dummy PiPER空窗后约18 ms进入StandUpInterpolating，fixture输出仅在隔离topics；evidence `handover-stale-preflight/20260825_004327_128268` |
 | Final dual live | HARDWARE PASS / SAFELY ENDED | tag `a2-piper-stage2:handover-stale-fix-20260825`；first-A同步init、second-A PolicyActive、两次显式14秒轨迹与两段L2+B完成；live `20260825_004737_129916`，formal stop `20260825_005119_130865` |
-| Manual-arm/rest-stop next image | BUILD PASS / HARDWARE PENDING | tag `a2-piper-stage2:manual-arm-rest-stop-20260825`；PolicyActive默认零arm task command并保持PiPER init，显式`arm-goal`/`trajectory`才发布actor target；第二次L2+B回first-A启动休息位后再stop |
+| Manual-arm/rest-stop image | RETIRED / 3x LIVE FAIL | tag `a2-piper-stage2:manual-arm-rest-stop-20260825`错误地把idle绝对arm goal设为`[0,0,0]`，radius超出训练范围并经arm body plan污染dog actor；2026-09-01三次second-A后A2失稳 |
+| Idle nominal fix | NOT SELECTED / OWNER ROLLBACK | tag `a2-piper-stage2:idle-nominal-fix-20260901`不再用于现场；保留既有evidence但不作为当前运行image |
+| Previous rollback image | FALLBACK / ISOLATED PREFLIGHT PASS / PREVIOUS HARDWARE PASS | tag `a2-piper-stage2:handover-stale-fix-20260825`；保留为已知硬件成功fallback但当前未选中，原完整live `live-both/20260825_004737_129916` |
+| Default goal 0.7 image | SELECTED / HARDWARE PASS / SAFELY ENDED | tag `a2-piper-stage2:default-goal-070-20260901`；PolicyActive以50-tick handover发布两侧actor target，默认goal `[0.7,0,0]`；first-A、second-A、两段L2+B与formal stop均PASS，live `live-both/20260901_184339_735322`，stop `stop/20260901_184633_736187` |
 | A2 read-only | PASS | domain 0可见`/lowstate`与`/lowcmd`精确类型；`/lowstate`约1052.7 Hz |
-| A2官方控制权交接 / baseline | PASS / APPROVED / RESTORED | ReleaseMode后`/lowcmd`停止；最终测试结束后`no-lowcmd=0`并恢复`service='ai_sport'`，evidence `a2-restore/20260825_005440_131866`；每次live仍重新执行`motion-check → motion-release` |
-| PC2 CAN/bridge read-only | PASS / BRIDGE STOPPED | `can_piper`配置为1 Mbit/s；bridge image `a2-piper-pc2-bridge:stable-enable-20260825`不变，本轮收尾后container停止，Compose `restart: no` |
+| A2官方控制权交接 / baseline | PASS / APPROVED / RESTORED | ReleaseMode后`/lowcmd`停止；2026-09-01最新成功run完成zero-LowCmd stop后关机，重新上电自动恢复`service='ai_sport'`，只读日志`evidence/a2_existing/motion_check_20260901_105145.log`；每次live仍重新执行`motion-check → motion-release` |
+| PC2 CAN/bridge read-only | PASS / COMMAND GATE CLOSED | `can_piper` 1 Mbit/s、ERROR-ACTIVE且原始帧连续；bridge image `a2-piper-pc2-bridge:stable-enable-20260825`运行，fresh joint/status 200 Hz、feedback age约0.5 ms、arm_status/ctrl_mode=`0/0`；evidence `hardware-readiness/20260901_165802` |
 | A2/PiPER joint mapping预观察 | PASS（操作员确认，非Gate receipt） | 人工逐轴移动时，A2前12轴raw index/label与PiPER `arm_j1..arm_j6` position响应全部对应；没有命令输出 |
 | Network/ROS/hardware Gates | LIVE-BOTH APPROVED | operator approval已记录；每次实机启动仍要求`STAGE2_ALLOW_LIVE=1`和显式`--live` |
 
